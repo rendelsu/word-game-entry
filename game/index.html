@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last-Letter Vault — a word game</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <header>
+    <h1>LAST-LETTER <span>VAULT</span></h1>
+    <p id="tagline">Every word you bank locks its last letter. Bank 10 words to crack the vault.</p>
+    <div id="vault-progress" aria-label="Words banked"></div>
+  </header>
+
+  <section id="board">
+    <div id="play-column">
+      <div id="status-row">
+        <div class="stat"><label>Score</label><strong id="score">0</strong></div>
+        <div class="stat"><label>Time</label><strong id="timer">2:30</strong></div>
+        <div class="stat"><label>Strikes</label><strong id="strikes">0 / 3</strong></div>
+        <div class="stat"><label>Hints</label><strong id="hints">3</strong></div>
+      </div>
+      <div id="time-bar"><div id="time-fill"></div></div>
+
+      <div id="word-display" aria-label="Your word"><span id="word-text"></span><span id="caret"></span></div>
+      <p id="message" role="status">Type a word, then press BANK WORD.</p>
+
+      <div id="keyboard" aria-label="Letter keyboard"></div>
+
+      <div id="actions">
+        <button id="bank-button" type="button">BANK WORD</button>
+        <button id="clear-button" type="button">Clear</button>
+        <button id="hint-button" type="button">Hint (-10)</button>
+      </div>
+    </div>
+
+    <aside id="side-column">
+      <h2>Locked letters</h2>
+      <div id="alphabet" aria-label="Alphabet, locked letters crossed out"></div>
+      <h2>In the vault</h2>
+      <ul id="banked-list"></ul>
+      <p id="banked-empty">No words banked yet. End a word on a letter you can afford to lose.</p>
+    </aside>
+  </section>
+
+  <div id="start-overlay" class="overlay">
+    <div class="panel">
+      <h2>How to play</h2>
+      <ol>
+        <li>Type any word of 3+ letters from the word bank, using only <b>unlocked</b> letters.</li>
+        <li>Banking a word <b>locks its last letter forever</b> — BANK <b>CAT</b> and letter <b>T</b> is gone.</li>
+        <li>Bank <b>10 words</b> to crack the vault before the 2:30 clock runs out.</li>
+        <li>Using a locked letter, or repeating a word, is a <b>strike</b>. Three strikes trip the alarm.</li>
+      </ol>
+      <p class="tip">Strategy: finish words on letters you can spare. Every ending costs you that letter.</p>
+      <p class="controls">Controls: type on your keyboard or tap the letters. Enter = bank, Backspace = delete.</p>
+      <button id="play-button" type="button">PLAY</button>
+    </div>
+  </div>
+
+  <div id="end-overlay" class="overlay hidden">
+    <div class="panel">
+      <h2 id="end-headline">VAULT CRACKED!</h2>
+      <p id="end-detail"></p>
+      <p id="end-score"></p>
+      <ul id="end-words"></ul>
+      <button id="again-button" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+</main>
+<script type="module" src="src/ui.js"></script>
+</body>
+</html>
