@@ -7,87 +7,57 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app" aria-label="Last-Letter Vault game">
+  <main class="vault" aria-label="Last-Letter Vault game">
     <header class="masthead">
-      <h1>Last-Letter <span>Vault</span></h1>
-      <p class="tagline">Every word you bank locks its last letter. Bank 10 words to crack the vault.</p>
-      <ol id="progress" class="progress" aria-label="Words banked"></ol>
+      <p class="eyebrow">A vault of endings</p>
+      <h1>Last-Letter Vault</h1>
+      <p class="tagline">Bank ten words before their final letters lock you out.</p>
     </header>
 
-    <section class="layout">
-      <section class="play-area" aria-label="Game controls">
-        <div class="stats" aria-label="Game status">
-          <div class="stat">
-            <span class="stat-label">Score</span>
-            <strong id="scoreValue">0</strong>
-          </div>
-          <div class="stat">
-            <span class="stat-label">Time</span>
-            <strong id="timeValue">2:30</strong>
-          </div>
-          <div class="stat">
-            <span class="stat-label">Strikes</span>
-            <strong id="strikesValue">0 / 3</strong>
-          </div>
-          <div class="stat">
-            <span class="stat-label">Hints</span>
-            <strong id="hintsValue">3</strong>
-          </div>
-        </div>
-
-        <div class="timer-track" aria-hidden="true">
-          <div id="timerFill" class="timer-fill"></div>
-        </div>
-
-        <div id="wordDisplay" class="word-display" role="textbox" aria-label="Current word" aria-readonly="true">
-          <span id="currentWord"></span><span class="caret" aria-hidden="true"></span>
-        </div>
-        <p id="message" class="message" aria-live="polite"></p>
-
-        <div id="keyboard" class="keyboard" aria-label="Letter keyboard"></div>
-
-        <div class="actions">
-          <button id="bankButton" class="action-button bank-button" type="button">Bank Word</button>
-          <button id="clearButton" class="action-button" type="button">Clear</button>
-          <button id="hintButton" class="action-button" type="button">Hint (-10)</button>
-        </div>
-      </section>
-
-      <aside class="side-panel" aria-label="Vault status">
-        <h2>Locked letters</h2>
-        <div id="lockedLetters" class="locked-letters"></div>
-        <h2 class="vault-heading">In the vault</h2>
-        <div id="vaultWords" class="vault-words"></div>
-        <p id="vaultEmpty" class="vault-empty">No words banked yet. End a word on a letter you can afford to lose.</p>
-      </aside>
+    <section id="howto" class="panel howto" aria-label="How to play">
+      <h2>How to play</h2>
+      <p>Type a word from the vault bank and press Enter to bank it. Its last letter locks for the rest of the round.</p>
+      <p>Words ending in a locked letter cost a strike. Three strikes trip the alarm. Unknown words are rejected free.</p>
+      <p>Hints point to the rarest ending letter still available and cost ten points.</p>
+      <button id="playButton" type="button">Play</button>
     </section>
-</main>
 
-  <div id="overlay" class="overlay">
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
-      <h2 id="dialogTitle">How to play</h2>
-
-      <div id="startContent">
-        <ol class="rules">
-          <li>Type any word of 3+ letters from the word bank, using only <strong>unlocked</strong> letters.</li>
-          <li>Banking a word <strong>locks its last letter forever</strong> — BANK <strong>CAT</strong> and letter <strong>T</strong> is gone.</li>
-          <li>Bank <strong>10 words</strong> to crack the vault before the 2:30 clock runs out.</li>
-          <li>Using a locked letter, or repeating a word, is a <strong>strike</strong>. Three strikes trip the alarm.</li>
-        </ol>
-        <p class="strategy">Strategy: finish words on letters you can spare. Every ending costs you that letter.</p>
-        <p class="controls">Controls: type on your keyboard or tap the letters. Enter = bank, Backspace = delete.</p>
+    <section class="panel game" aria-label="Game board">
+      <div class="stats" aria-label="Game statistics">
+        <div><span>Score</span><strong id="score">0</strong></div>
+        <div><span>Time</span><strong id="timer">2:30</strong></div>
+        <div><span>Strikes</span><strong id="strikes">0</strong></div>
+        <div><span>Hints</span><strong id="hints">3</strong></div>
+        <div><span>Progress</span><strong id="progress">0/10</strong></div>
       </div>
 
-      <div id="endContent" hidden>
-        <p id="endDetail" class="end-detail"></p>
-        <p id="finalScore" class="final-score"></p>
-        <div id="endWords" class="end-words"></div>
+      <p id="message" class="message" role="status">Bank ten words before the vault seals.</p>
+      <div id="inputDisplay" class="input-display" aria-label="Current word"></div>
+
+      <div class="actions">
+        <button id="bankButton" type="button">Enter</button>
+        <button id="backButton" type="button">Backspace</button>
+        <button id="hintButton" type="button">Hint</button>
+        <button id="restartButton" type="button">Restart</button>
       </div>
 
-      <button id="primaryButton" class="primary-button" type="button">Play</button>
-    </section>
-  </div>
+      <div id="keyboard" class="keyboard" aria-label="Letter keyboard"></div>
 
-  <script type="module" src="src/ui.js"></script>
+      <div class="columns">
+        <section aria-label="Locked letters">
+          <h2>Locked letters</h2>
+          <p id="lockedLetters" class="chips">None yet</p>
+        </section>
+        <section aria-label="Vault words">
+          <h2>Vault</h2>
+          <ol id="vaultList" class="vault-list"></ol>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="src/words.js"></script>
+  <script src="src/engine.js"></script>
+  <script src="src/ui.js"></script>
 </body>
 </html>
