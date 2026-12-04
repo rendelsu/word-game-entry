@@ -1,240 +1,292 @@
-// The screen of Last-Letter Vault: draws the game state, takes keyboard and
-// mouse/touch input, and runs the round clock.
+// Last-Letter Vault screen wiring. The engine owns every rule and state
+// change; this module only draws that state and forwards player input.
 import {
-  createGame, bankWord, useHint, tickSecond,
-  endHeadline, endDetail, WORDS_TO_WIN, MAX_STRIKES, ROUND_SECONDS,
+  MAX_HINTS,
+  MAX_STRIKES,
+  MAX_WORD_LENGTH,
+  ROUND_SECONDS,
+  WORDS_TO_WIN,
+  bankWord,
+  createGame,
+  endDetail,
+  endHeadline,
+  tickSecond,
+  useHint,
 } from './engine.js';
+
+const progressEl = document.querySelector('#progress');
+const scoreEl = document.querySelector('#scoreValue');
+const timeEl = document.querySelector('#timeValue');
+const strikesEl = document.querySelector('#strikesValue');
+const hintsEl = document.querySelector('#hintsValue');
+const timerFillEl = document.querySelector('#timerFill');
+const currentWordEl = document.querySelector('#currentWord');
+const messageEl = document.querySelector('#message');
+const keyboardEl = document.querySelector('#keyboard');
+const lockedLettersEl = document.querySelector('#lockedLetters');
+const vaultWordsEl = document.querySelector('#vaultWords');
+const vaultEmptyEl = document.querySelector('#vaultEmpty');
+const bankButton = document.querySelector('#bankButton');
+const clearButton = document.querySelector('#clearButton');
+const hintButton = document.querySelector('#hintButton');
+const overlayEl = document.querySelector('#overlay');
+const dialogTitleEl = document.querySelector('#dialogTitle');
+const startContentEl = document.querySelector('#startContent');
+const endContentEl = document.querySelector('#endContent');
+const endDetailEl = document.querySelector('#endDetail');
+const finalScoreEl = document.querySelector('#finalScore');
+const endWordsEl = document.querySelector('#endWords');
+const primaryButton = document.querySelector('#primaryButton');
 
 const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-
-const el = (id) => document.getElementById(id);
-const wordText = el('word-text');
-const wordDisplay = el('word-display');
-const messageEl = el('message');
-const keyboardEl = el('keyboard');
-const alphabetEl = el('alphabet');
-const bankedList = el('banked-list');
-const bankedEmpty = el('banked-empty');
-const progressEl = el('vault-progress');
+const PRESET_WORDS = ['WOLF', 'JAZZ', 'KIWI', 'MANGO'];
+const END_PRESET_WORDS = ['CRAB', 'SYRUP', 'CASTLE', 'DRUM', 'SUN', 'SKY'];
 
 let game = createGame();
 let currentWord = '';
-let clockTimer = null;
-
-function buildKeyboard() {
-  keyboardEl.innerHTML = '';
-  for (const row of KEY_ROWS) {
-    const rowEl = document.createElement('div');
-    rowEl.className = 'key-row';
-    for (const letter of row) {
-      const key = document.createElement('button');
-      key.type = 'button';
-      key.className = 'key';
-      key.textContent = letter;
-      key.dataset.letter = letter;
-      key.addEventListener('click', () => pressLetter(letter));
-      rowEl.appendChild(key);
-    }
-    keyboardEl.appendChild(rowEl);
-  }
-}
-
-function buildAlphabet() {
-  alphabetEl.innerHTML = '';
-  for (const letter of ALPHABET) {
-    const cell = document.createElement('div');
-    cell.className = 'letter';
-    cell.textContent = letter;
-    cell.dataset.letter = letter;
-    alphabetEl.appendChild(cell);
-  }
-}
+let timerId = null;
 
 function buildProgress() {
-  progressEl.innerHTML = '';
-  for (let i = 0; i < WORDS_TO_WIN; i += 1) {
-    const slot = document.createElement('div');
-    slot.className = 'slot';
-    slot.textContent = String(i + 1);
-    progressEl.appendChild(slot);
+  progressEl.replaceChildren();
+  for (let index = 0; index < WORDS_TO_WIN; index += 1) {
+    const item = document.createElement('li');
+    item.textContent = String(index + 1);
+    progressEl.append(item);
+  }
+}
+
+function buildKeyboard() {
+  keyboardEl.replaceChildren();
+  for (const row of KEY_ROWS) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'keyboard-row';
+    for (const letter of row) {
+      const button = document.createElement('button');
+      button.className = 'key-button';
+      button.type = 'button';
+      button.dataset.letter = letter;
+      button.textContent = letter;
+      button.setAttribute('aria-label', `Add letter ${letter}`);
+      button.addEventListener('click', () => addLetter(letter));
+      rowEl.append(button);
+    }
+    keyboardEl.append(rowEl);
+  }
+}
+
+function buildLockedLetters() {
+  lockedLettersEl.replaceChildren();
+  for (const letter of ALPHABET) {
+    const item = document.createElement('span');
+    item.className = 'locked-letter';
+    item.dataset.letter = letter;
+    item.textContent = letter;
+    lockedLettersEl.append(item);
   }
 }
 
 function formatTime(seconds) {
   const minutes = Math.floor(seconds / 60);
-  const rest = String(seconds % 60).padStart(2, '0');
-  return `${minutes}:${rest}`;
+  const remainder = String(seconds % 60).padStart(2, '0');
+  return `${minutes}:${remainder}`;
 }
 
-function render() {
-  wordText.textContent = currentWord;
-  el('score').textContent = String(game.score);
-  const timerEl = el('timer');
-  timerEl.textContent = formatTime(game.secondsLeft);
-  timerEl.classList.toggle('low', game.secondsLeft <= 20 && game.phase === 'playing');
-  el('strikes').textContent = `${game.strikes} / ${MAX_STRIKES}`;
-  el('hints').textContent = String(game.hintsLeft);
-  const fill = el('time-fill');
-  fill.style.width = `${(game.secondsLeft / ROUND_SECONDS) * 100}%`;
-  fill.classList.toggle('low', game.secondsLeft <= 20);
-
-  messageEl.textContent = game.message || 'Type a word, then press BANK WORD.';
-  messageEl.className = game.messageKind;
-
-  for (const key of keyboardEl.querySelectorAll('.key')) {
-    key.classList.toggle('locked', game.lockedLetters.has(key.dataset.letter));
-  }
-  for (const cell of alphabetEl.querySelectorAll('.letter')) {
-    cell.classList.toggle('locked', game.lockedLetters.has(cell.dataset.letter));
-  }
-
-  bankedList.innerHTML = '';
-  for (const word of game.bankedWords) {
-    const item = document.createElement('li');
-    item.textContent = word;
-    bankedList.appendChild(item);
-  }
-  bankedEmpty.style.display = game.bankedWords.length === 0 ? 'block' : 'none';
-
-  [...progressEl.children].forEach((slot, index) => {
-    slot.classList.toggle('filled', index < game.bankedWords.length);
-    slot.textContent = index < game.bankedWords.length ? '✓' : String(index + 1);
+function renderProgress() {
+  [...progressEl.children].forEach((item, index) => {
+    const done = index < game.bankedWords.length;
+    item.classList.toggle('done', done);
+    item.textContent = done ? '✓' : String(index + 1);
   });
 }
 
-function showEnd() {
-  el('end-headline').textContent = endHeadline(game);
-  el('end-detail').textContent = endDetail(game);
-  el('end-score').textContent = `Final score: ${game.score}`;
-  const list = el('end-words');
-  list.innerHTML = '';
+function renderKeyboard() {
+  keyboardEl.querySelectorAll('.key-button').forEach((button) => {
+    const locked = game.lockedLetters.has(button.dataset.letter);
+    button.classList.toggle('locked', locked);
+    button.disabled = locked || game.phase !== 'playing';
+  });
+}
+
+function renderLockedLetters() {
+  lockedLettersEl.querySelectorAll('.locked-letter').forEach((item) => {
+    item.classList.toggle('locked', game.lockedLetters.has(item.dataset.letter));
+  });
+}
+
+function renderVault() {
+  vaultWordsEl.replaceChildren();
   for (const word of game.bankedWords) {
-    const item = document.createElement('li');
-    item.textContent = word;
-    list.appendChild(item);
+    const chip = document.createElement('span');
+    chip.className = 'vault-word';
+    chip.textContent = word;
+    vaultWordsEl.append(chip);
   }
-  el('end-overlay').classList.remove('hidden');
+  vaultEmptyEl.hidden = game.bankedWords.length > 0;
 }
 
-function stopClock() {
-  if (clockTimer !== null) {
-    clearInterval(clockTimer);
-    clockTimer = null;
+function renderOverlay() {
+  if (game.phase === 'playing') {
+    overlayEl.hidden = true;
+    return;
   }
-}
 
-function startClock() {
-  stopClock();
-  clockTimer = setInterval(() => {
-    tickSecond(game);
-    render();
-    if (game.phase === 'ended') {
-      stopClock();
-      showEnd();
+  overlayEl.hidden = false;
+  if (game.phase === 'ended') {
+    dialogTitleEl.textContent = endHeadline(game);
+    startContentEl.hidden = true;
+    endContentEl.hidden = false;
+    endDetailEl.textContent = endDetail(game);
+    finalScoreEl.textContent = `Final score: ${game.score}`;
+    endWordsEl.replaceChildren();
+    for (const word of game.bankedWords) {
+      const chip = document.createElement('span');
+      chip.className = 'end-word';
+      chip.textContent = word;
+      endWordsEl.append(chip);
     }
+    primaryButton.textContent = 'Play Again';
+    return;
+  }
+
+  dialogTitleEl.textContent = 'How to play';
+  startContentEl.hidden = false;
+  endContentEl.hidden = true;
+  primaryButton.textContent = 'Play';
+}
+
+function render() {
+  scoreEl.textContent = String(game.score);
+  timeEl.textContent = formatTime(game.secondsLeft);
+  strikesEl.textContent = `${game.strikes} / ${MAX_STRIKES}`;
+  hintsEl.textContent = String(game.hintsLeft);
+  timerFillEl.style.width = `${(game.secondsLeft / ROUND_SECONDS) * 100}%`;
+  currentWordEl.textContent = currentWord;
+  messageEl.textContent = game.message;
+  messageEl.className = `message ${game.messageKind}`.trim();
+  bankButton.disabled = game.phase !== 'playing';
+  clearButton.disabled = game.phase !== 'playing';
+  hintButton.disabled = game.phase !== 'playing';
+  renderProgress();
+  renderKeyboard();
+  renderLockedLetters();
+  renderVault();
+  renderOverlay();
+}
+
+function stopTimer() {
+  if (timerId !== null) {
+    window.clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+function startTimer() {
+  stopTimer();
+  timerId = window.setInterval(() => {
+    tickSecond(game);
+    if (game.phase === 'ended') stopTimer();
+    render();
   }, 1000);
 }
 
-function startRound() {
+function startGame() {
   game = createGame();
   game.phase = 'playing';
   currentWord = '';
-  el('start-overlay').classList.add('hidden');
-  el('end-overlay').classList.add('hidden');
+  startTimer();
   render();
-  startClock();
 }
 
-function pressLetter(letter) {
+function addLetter(letter) {
   if (game.phase !== 'playing') return;
-  if (currentWord.length >= 12) return;
+  if (currentWord.length >= MAX_WORD_LENGTH) return;
   currentWord += letter;
   render();
 }
 
-function pressBackspace() {
-  if (game.phase !== 'playing') return;
-  currentWord = currentWord.slice(0, -1);
-  render();
-}
-
-function pressBank() {
+function bankCurrentWord() {
   if (game.phase !== 'playing') return;
   const result = bankWord(game, currentWord);
-  if (result.kind === 'banked') {
-    currentWord = '';
-    wordDisplay.classList.add('flash');
-    setTimeout(() => wordDisplay.classList.remove('flash'), 450);
-  } else if (result.kind === 'strike' || result.kind === 'rejected') {
-    wordDisplay.classList.add('shake');
-    setTimeout(() => wordDisplay.classList.remove('shake'), 400);
-  }
+  if (result.kind === 'banked') currentWord = '';
+  if (game.phase === 'ended') stopTimer();
   render();
-  if (game.phase === 'ended') {
-    stopClock();
-    showEnd();
-  }
 }
 
-function pressHint() {
+function clearCurrentWord() {
+  if (game.phase !== 'playing') return;
+  currentWord = '';
+  render();
+}
+
+function requestHint() {
   if (game.phase !== 'playing') return;
   useHint(game);
   render();
 }
 
-document.addEventListener('keydown', (event) => {
-  if (game.phase === 'start' && (event.key === 'Enter' || event.key === ' ')) {
-    startRound();
-    return;
-  }
-  if (game.phase === 'ended' && event.key === 'Enter') {
-    startRound();
-    return;
-  }
-  if (/^[a-zA-Z]$/.test(event.key)) pressLetter(event.key.toUpperCase());
-  else if (event.key === 'Backspace') pressBackspace();
-  else if (event.key === 'Enter') pressBank();
-});
-
-el('bank-button').addEventListener('click', pressBank);
-el('clear-button').addEventListener('click', () => { currentWord = ''; render(); });
-el('hint-button').addEventListener('click', pressHint);
-el('play-button').addEventListener('click', startRound);
-el('again-button').addEventListener('click', startRound);
-
-// Screenshot presets: ?shot=play, ?shot=strike, ?shot=end load a fixed
-// mid-round or finished state so the maker can photograph the real game.
-function applyShotPreset(shot) {
-  if (shot === 'play' || shot === 'strike') {
-    startRound();
-    stopClock();
-    for (const word of ['WOLF', 'JAZZ', 'KIWI', 'MANGO']) bankWord(game, word);
-    game.secondsLeft = 107;
-    if (shot === 'play') {
-      currentWord = 'CASTLE';
-    } else {
-      currentWord = 'FROG';
-      bankWord(game, 'FROG');
-      currentWord = 'FROG';
-    }
-    render();
-  } else if (shot === 'end') {
-    startRound();
-    stopClock();
-    for (const word of ['WOLF', 'JAZZ', 'KIWI', 'MANGO', 'CRAB', 'SYRUP', 'CASTLE', 'DRUM', 'SUN']) {
-      bankWord(game, word);
-    }
-    game.secondsLeft = 64;
-    bankWord(game, 'SKY');
-    render();
-    showEnd();
-  }
+function bankPresetWords(words) {
+  for (const word of words) bankWord(game, word);
 }
 
-buildKeyboard();
-buildAlphabet();
+function applyShotPreset(shot) {
+  if (!['play', 'strike', 'end'].includes(shot)) {
+    game = createGame();
+    currentWord = '';
+    render();
+    return;
+  }
+
+  stopTimer();
+  game = createGame();
+  game.phase = 'playing';
+  bankPresetWords(PRESET_WORDS);
+  game.secondsLeft = 107;
+
+  if (shot === 'play') {
+    currentWord = 'CASTLE';
+  } else if (shot === 'strike') {
+    currentWord = 'FROG';
+    bankWord(game, currentWord);
+  } else {
+    bankPresetWords(END_PRESET_WORDS);
+    game.secondsLeft = 64;
+    game.score = 568;
+    currentWord = '';
+  }
+
+  render();
+}
+
+primaryButton.addEventListener('click', startGame);
+bankButton.addEventListener('click', bankCurrentWord);
+clearButton.addEventListener('click', clearCurrentWord);
+hintButton.addEventListener('click', requestHint);
+
+document.addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+  if (game.phase !== 'playing') {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      startGame();
+    }
+    return;
+  }
+
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    bankCurrentWord();
+  } else if (event.key === 'Backspace') {
+    event.preventDefault();
+    currentWord = currentWord.slice(0, -1);
+    render();
+  } else if (/^[a-z]$/i.test(event.key)) {
+    addLetter(event.key.toUpperCase());
+  }
+});
+
 buildProgress();
-render();
-const shot = new URLSearchParams(location.search).get('shot');
-if (shot) applyShotPreset(shot);
+buildKeyboard();
+buildLockedLetters();
+applyShotPreset(new URLSearchParams(window.location.search).get('shot'));
