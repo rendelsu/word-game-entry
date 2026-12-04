@@ -71,7 +71,12 @@ export function bankWord(game, rawWord) {
 }
 
 export function useHint(game) {
-  if (game.phase !== 'playing' || game.hintsLeft <= 0) return null;
+  if (game.phase !== 'playing') return null;
+  if (game.hintsLeft <= 0) {
+    game.message = 'No hints left.';
+    game.messageKind = 'warn';
+    return null;
+  }
   const hint = findHintWord(game.lockedLetters, game.bankedWords);
   if (!hint) {
     game.message = 'No word in the bank fits the unlocked letters.';
